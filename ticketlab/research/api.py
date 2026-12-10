@@ -14,12 +14,12 @@ from ticketlab.llm import ProviderError
 from ticketlab.scenarios import catalogue as case_catalogue
 
 from . import store
-from .analysis import paired_results
+from .analysis import clean_results, paired_results
 from .evaluator import backend_snapshot
 from .evaluator import feasible_now
 from .mutations import CATALOGUE
 from .runner import first_action_divergence, runner
-from .schemas import PairRequest, StrategyRunRequest, TrialRequest
+from .schemas import CleanRunRequest, PairRequest, StrategyRunRequest, TrialRequest
 
 
 def require_research_token(x_research_token: str | None = Header(default=None)):
@@ -98,6 +98,19 @@ def submit_strategy(request: StrategyRunRequest):
     return {**result, "status": "queued"}
 
 
+@router.post("/clean-runs", status_code=202)
+def submit_clean(request: CleanRunRequest):
+    try:
+        result = runner.submit_clean(request.case_id, request.repetitions, request.max_actions,
+                                     request.model, request.routing_provider)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+    logger.info("Submitted clean pilot %s", result["run_id"])
+    return {**result, "status": "queued"}
+
+
 @router.get("/trials")
 def trials(limit: int = Query(default=50, ge=1, le=500), protocol_id: str | None = None):
     return store.list_trials(limit, protocol_id=protocol_id)
@@ -144,6 +157,12 @@ def summary(protocol_id: str | None = None):
 def paired_analysis():
     logger.info("Reading matched pair analysis")
     return paired_results(store.list_trials(limit=100000))
+
+
+@router.get("/analysis/clean")
+def clean_analysis():
+    logger.info("Reading clean pilot analysis")
+    return clean_results(store.list_trials(limit=100000))
 
 
 @router.get("/studies/{study_id}/report")

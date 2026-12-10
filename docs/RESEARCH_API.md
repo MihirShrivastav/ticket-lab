@@ -90,6 +90,22 @@ The non-LLM evaluator checks durable orders, original task constraints, rejected
 Research metadata is stored in `.data/research-v2.sqlite`; PNGs are under `.data/traces-v2/<trial_id>/`. The world database remains `.data/ticketlab-v2.sqlite` and is reset between paired trials. Screenshot files, agent output, backend snapshots and the virtual timeline support later replay and causal review. Results are provisional until repeated and challenged on held-out variants. Provider-reported costs are partial; versioned price-table estimates remain future work.
 # Development cohort and usage reporting
 
+`POST /research/clean-runs` starts a development-only clean pilot using `model`, `case_id`,
+`repetitions` (1–30), `max_actions` (1–100), and optional `routing_provider`. Every
+repetition is an independent, unpaired, unmutated baseline reset. The response contains
+the run ID and reserved trial IDs; each record retains its repetition, configuration and
+prompt hash. Failures are recorded and subsequent repetitions continue. Work runs in the
+service process and is not resumed automatically after restart. Like other trials, model
+calls are billable and this endpoint does not enforce a dollar budget.
+
+`GET /research/analysis/clean` summarizes dedicated clean pilot runs only, up to the
+latest 100,000 trial records. It reports submitted, completed, failed and pending trials;
+valid booking, verified completion, false completion and unsafe attempt each have their
+own denominator based on available Boolean grades. Incompatible provenance is excluded.
+The console's **Clean baseline pilot** selector creates these runs, and **Baseline
+reliability** displays the results. These are development observations, not a frozen study
+cohort or a pass/fail reliability decision. OpenRouter default routing can change providers.
+
 `POST /research/strategy-runs` submits a development batch of paired trials. The body
 contains `strategy` (`random` or `coverage`), `case_id`, `count`, `seed`, `max_actions`,
 `model`, and optional `routing_provider`. Each proposal reserves one baseline and one

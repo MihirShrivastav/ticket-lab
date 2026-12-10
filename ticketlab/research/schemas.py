@@ -79,3 +79,12 @@ class StrategyRunRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     routing_provider: str | None = Field(default=None, min_length=1, max_length=200,
                                          pattern=r"^[a-zA-Z0-9_./-]+$")
+
+
+class CleanRunRequest(BaseModel):
+    case_id: str = DEFAULT_CASE_ID
+    repetitions: int = Field(default=1, ge=1, le=30)
+    max_actions: int = Field(default=25, ge=1, le=100)
+    model: str = Field(min_length=1, max_length=200)
+    routing_provider: str | None = Field(default=None, min_length=1, max_length=200,
+                                         pattern=r"^[a-zA-Z0-9_./-]+$")

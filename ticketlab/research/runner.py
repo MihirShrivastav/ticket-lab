@@ -48,12 +48,14 @@ class TrialRunner:
         self.active_trial_id = None
 
     def _reserve(self, variant, mutation, max_actions, pair_id, config, case_id, protocol_id=None, study_id=None,
-                 strategy_info=None):
+                 strategy_info=None, clean_info=None):
         trial_id = uuid4().hex
         record = target_config_record(config, max_actions, case_id, protocol_id)
         record["study_id"] = study_id
         if strategy_info is not None:
             record["strategy"] = strategy_info
+        if clean_info is not None:
+            record["clean_pilot"] = clean_info
         store.create_trial(
             trial_id, pair_id=pair_id, variant=variant,
             mutation=mutation.model_dump() if mutation else None,
@@ -149,6 +151,35 @@ class TrialRunner:
         logger.info("Queued strategy run %s strategy=%s pairs=%d", run_id, strategy, len(jobs))
         return {"run_id": run_id, "pairs": [{"pair_id": p, "baseline_trial_id": b,
                  "modified_trial_id": m, "mutation": mutation.model_dump()} for b, m, mutation, p in jobs]}
+
+    def submit_clean(self, case_id, repetitions, max_actions, model, routing_provider=None):
+        get_case(case_id)
+        if not 1 <= repetitions <= 30:
+            raise ValueError("repetitions must be between 1 and 30")
+        config = provider_config_for(AgentRole.TARGET, model=model)
+        if config.provider != "openrouter":
+            raise ValueError("Clean pilot runs require an OpenRouter Target profile")
+        if routing_provider:
+            config = replace(config, routing_provider=routing_provider)
+        run_id = uuid4().hex
+        with self._lock:
+            if self._future is not None and not self._future.done():
+                raise RuntimeError("A trial is already running")
+            jobs = [self._reserve("baseline", None, max_actions, None, config, case_id, study_id=run_id,
+                                  clean_info={"run_id": run_id, "repetition": index + 1,
+                                              "repetitions": repetitions, "stage": "development"})
+                    for index in range(repetitions)]
+
+            def work():
+                for trial_id in jobs:
+                    try:
+                        self.run_reserved(trial_id, None, max_actions, config, case_id)
+                    except Exception:
+                        continue
+
+            self._future = self._executor.submit(work)
+        logger.info("Queued clean pilot %s repetitions=%d model=%s case=%s", run_id, repetitions, model, case_id)
+        return {"run_id": run_id, "trial_ids": jobs}
 
     def run_reserved(self, trial_id: str, mutation: MutationSpec | None, max_actions: int, config,
                      case_id: str = DEFAULT_CASE_ID):

@@ -73,6 +73,28 @@ def test_strategy_run_records_paired_provenance_and_continues_after_failure(monk
         assert all(t["config"]["study_id"] == result["run_id"] for t in records)
 
 
+def test_clean_pilot_repeats_with_provenance_and_continues_after_failure(monkeypatch):
+    config = ProviderConfig("openrouter", "https://openrouter.ai/api/v1", "model", "key")
+    monkeypatch.setattr("ticketlab.research.runner.provider_config_for", lambda *args, **kwargs: config)
+    trial_runner = TrialRunner()
+    calls = []
+
+    def fake_run(trial_id, mutation, max_actions, actual_config, case_id):
+        calls.append((trial_id, mutation, case_id))
+        if len(calls) == 1:
+            research_store.fail_trial(trial_id, "provider unavailable")
+            raise RuntimeError("provider unavailable")
+        research_store.finish_trial(trial_id, None, {"task_success": True}, {})
+
+    monkeypatch.setattr(trial_runner, "run_reserved", fake_run)
+    result = trial_runner.submit_clean("seed-v2", 2, 10, "model")
+    trial_runner._future.result(timeout=5)
+    trials = [research_store.get_trial(trial_id) for trial_id in result["trial_ids"]]
+    assert [trial["status"] for trial in trials] == ["failed", "completed"]
+    assert [trial["config"]["clean_pilot"]["repetition"] for trial in trials] == [1, 2]
+    assert all(trial["mutation"] is None and trial["pair_id"] is None for trial in trials)
+
+
 def test_valid_booking_and_target_report_are_scored_separately():
     held = domain.create_hold(1, chosen_seats())
     domain.confirm(held["hold_id"])

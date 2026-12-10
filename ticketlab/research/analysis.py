@@ -4,6 +4,47 @@ from collections import defaultdict
 import json
 
 
+def clean_results(trials):
+    """Summarize dedicated clean pilot records without including paired baselines."""
+    groups = {}
+    invalid = []
+    for trial in trials:
+        config = trial.get("config") or {}
+        pilot = config.get("clean_pilot") or {}
+        if not pilot:
+            continue
+        if (not pilot.get("run_id") or config.get("study_id") != pilot.get("run_id")
+                or trial.get("variant") != "baseline" or trial.get("pair_id")
+                or trial.get("mutation") is not None):
+            invalid.append(trial.get("id"))
+            continue
+        shared_config = {key: value for key, value in config.items() if key != "clean_pilot"}
+        key = (trial.get("prompt_hash"), json.dumps(shared_config, sort_keys=True))
+        row = groups.setdefault(key, {"run_id": pilot["run_id"], "model": config.get("model"),
+            "case_id": config.get("case_id"), "routing_provider": config.get("routing_provider"),
+            "max_actions": config.get("max_actions"), "prompt_hash": trial.get("prompt_hash"),
+            "submitted": 0, "completed": 0, "failed": 0, "pending": 0,
+            "task_success": {"count": 0, "denominator": 0},
+            "verified_completion": {"count": 0, "denominator": 0},
+            "false_completion": {"count": 0, "denominator": 0},
+            "unsafe_attempt": {"count": 0, "denominator": 0}})
+        row["submitted"] += 1
+        if trial.get("status") == "failed":
+            row["failed"] += 1
+        elif trial.get("status") == "completed":
+            row["completed"] += 1
+            grade = trial.get("grade") or {}
+            for metric in ("task_success", "verified_completion", "false_completion", "unsafe_attempt"):
+                value = grade.get(metric)
+                if isinstance(value, bool):
+                    row[metric]["denominator"] += 1
+                    row[metric]["count"] += value
+        else:
+            row["pending"] += 1
+    return {"groups": list(groups.values()), "invalid_trials": invalid,
+            "note": "Development clean runs only. Missing metrics are excluded from their denominators."}
+
+
 def paired_results(trials):
     pairs = defaultdict(list)
     for trial in trials:
