@@ -66,6 +66,8 @@ def structured_parameters(config: ProviderConfig, name: str, schema: dict,
             "json_schema": {"name": name, "strict": True, "schema": schema},
         }
         parameters["provider"] = {"require_parameters": True}
+        if config.routing_provider:
+            parameters["provider"].update({"order": [config.routing_provider], "allow_fallbacks": False})
     return parameters
 
 

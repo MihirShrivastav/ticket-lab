@@ -24,6 +24,7 @@ class ProviderConfig:
     site_url: str | None = None
     site_name: str | None = None
     api_version: str = "2023-06-01"
+    routing_provider: str | None = None
 
     def __post_init__(self):
         if self.provider not in (*DEFAULT_BASE_URLS, "custom"):

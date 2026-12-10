@@ -5,6 +5,7 @@ import json
 import os
 import random
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +13,11 @@ import httpx
 
 from ticketlab.scenarios import catalogue
 from ticketlab.settings import load_project_env
+from ticketlab.agents import AgentRole, provider_config_for
+from ticketlab.llm import create_client
+from ticketlab.research.llm_io import (TARGET_ACTION_SCHEMA, parse_json_response, prompt,
+                                      screenshot_message, structured_parameters)
+from ticketlab.research.schemas import TargetAction
 
 
 MODELS = ["openai/gpt-6-luna", "anthropic/claude-haiku-5.5",
@@ -48,10 +54,16 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("catalog", help="Check current public OpenRouter model metadata")
     check.add_argument("--model", action="append", dest="models")
+    screen = sub.add_parser("screen", help="Send one billable screenshot request per model")
+    screen.add_argument("screenshot", type=Path)
+    screen.add_argument("output", type=Path)
+    screen.add_argument("--model", action="append", dest="models")
     plan = sub.add_parser("plan", help="Write a new randomized, development-only schedule")
     plan.add_argument("path", type=Path)
     plan.add_argument("--study-id", required=True)
     plan.add_argument("--model", action="append", dest="models")
+    plan.add_argument("--route", action="append", default=[], metavar="MODEL=PROVIDER",
+                      help="Pin a model to an OpenRouter provider slug with fallback disabled")
     plan.add_argument("--case", action="append", dest="cases")
     plan.add_argument("--repetitions", type=int, default=1)
     plan.add_argument("--seed", type=int, default=42)
@@ -65,6 +77,37 @@ def main():
         response.raise_for_status()
         print(json.dumps({"checked_at": datetime.now(timezone.utc).isoformat(),
                           "results": catalog_check(args.models or MODELS, response.json()["data"])}, indent=2))
+    elif args.command == "screen":
+        load_project_env()
+        models = args.models or MODELS
+        config = provider_config_for(AgentRole.TARGET, model=models[0])
+        if config.provider != "openrouter":
+            parser.error("screen requires an OpenRouter Target profile")
+        png = args.screenshot.read_bytes()
+        if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+            parser.error("screenshot must be a PNG")
+        with args.output.open("x", encoding="utf-8") as output:
+            for model in models:
+                started = time.monotonic()
+                result = {"model": model, "checked_at": datetime.now(timezone.utc).isoformat()}
+                try:
+                    config = replace(config, model=model)
+                    with create_client(config) as client:
+                        response = client.complete(
+                            [{"role": "system", "content": prompt("target")},
+                             screenshot_message(config, "Inspect this screenshot. Return one valid JSON action.", png)],
+                            structured_parameters(config, "target_action", TARGET_ACTION_SCHEMA))
+                    result.update({"response_model": response.model, "usage": response.usage,
+                                   "finish_reason": response.finish_reason, "raw": response.raw})
+                    result["action"] = TargetAction.model_validate(parse_json_response(response)).model_dump()
+                    result["status"] = "valid_action"
+                except Exception as error:
+                    result.update({"status": "failed", "error": f"{type(error).__name__}: {error}"[:500]})
+                result["elapsed_seconds"] = time.monotonic() - started
+                output.write(json.dumps(result) + "\n")
+                output.flush()
+                os.fsync(output.fileno())
+                print(f"{model}: {result['status']}", flush=True)
     elif args.command == "plan":
         import re
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", args.study_id):
@@ -74,6 +117,15 @@ def main():
         if not set(cases).issubset(available):
             parser.error("unknown case ID")
         jobs = make_schedule(args.models or MODELS, cases, args.repetitions, args.seed)
+        routes = {}
+        for route in args.route:
+            model, separator, provider = route.partition("=")
+            if not separator or model not in (args.models or MODELS) or not re.fullmatch(r"[a-zA-Z0-9_./-]{1,200}", provider) or model in routes:
+                parser.error("each route must be a unique selected MODEL=PROVIDER")
+            routes[model] = provider
+        for job in jobs:
+            if job["model"] in routes:
+                job["routing_provider"] = routes[job["model"]]
         document = {"schema_version": 1, "stage": "development", "study_id": args.study_id,
                     "created_at": datetime.now(timezone.utc).isoformat(), "seed": args.seed,
                     "max_actions": args.max_actions, "jobs": jobs}

@@ -60,6 +60,8 @@ class TrialRequest(BaseModel):
     protocol_id: Literal["target-clean-pilot-v1"] | None = None
     model: str | None = Field(default=None, min_length=1, max_length=200)
     study_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    routing_provider: str | None = Field(default=None, min_length=1, max_length=200,
+                                         pattern=r"^[a-zA-Z0-9_./-]+$")
 
 
 class PairRequest(BaseModel):

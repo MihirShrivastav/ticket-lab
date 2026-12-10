@@ -64,7 +64,8 @@ def oracle():
 def submit_trial(request: TrialRequest):
     try:
         trial_id = runner.submit_trial(request.mutation, request.max_actions,
-                                       request.case_id, request.protocol_id, request.model, request.study_id)
+                                       request.case_id, request.protocol_id, request.model, request.study_id,
+                                       request.routing_provider)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except RuntimeError as error:

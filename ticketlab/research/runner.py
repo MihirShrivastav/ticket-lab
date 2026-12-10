@@ -3,6 +3,7 @@
 import logging
 import os
 import threading
+from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -28,6 +29,7 @@ def target_config_record(config, max_actions, case_id=DEFAULT_CASE_ID, protocol_
     return {"provider": config.provider, "base_url": config.base_url, "model": config.model,
             "timeout_seconds": config.timeout_seconds, "max_actions": max_actions,
             "case_id": case_id, "protocol_id": protocol_id,
+            "routing_provider": config.routing_provider,
             "input_mode": "screenshot", "history_actions": HISTORY_ACTIONS,
             "viewport": {"width": 1280, "height": 900},
             "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
@@ -57,7 +59,8 @@ class TrialRunner:
 
     def submit_trial(self, mutation: MutationSpec | None, max_actions: int,
                      case_id: str = DEFAULT_CASE_ID, protocol_id: str | None = None,
-                     model: str | None = None, study_id: str | None = None):
+                     model: str | None = None, study_id: str | None = None,
+                     routing_provider: str | None = None):
         get_case(case_id)
         if mutation:
             validate(mutation, case_id)
@@ -65,6 +68,10 @@ class TrialRunner:
         if model is not None:
             if config.provider != "openrouter":
                 raise ValueError("Model selection requires an OpenRouter Target profile")
+        if routing_provider:
+            if config.provider != "openrouter":
+                raise ValueError("Provider routing requires an OpenRouter Target profile")
+            config = replace(config, routing_provider=routing_provider)
         if protocol_id is not None:
             if protocol_id != PROTOCOL_ID:
                 raise ValueError(f"Unknown protocol: {protocol_id}")
