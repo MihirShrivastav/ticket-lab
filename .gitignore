@@ -1,0 +1,13 @@
+.data/
+__pycache__/
+.pytest_cache/
+.venv/
+.playwright-mcp/
+.env
+.env.*
+!.env.example
+.data/traces/
+output/playwright/
+node_modules/
+frontend/dist/
+

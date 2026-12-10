@@ -1,0 +1,157 @@
+"""Token-protected monitoring and experiment control endpoints."""
+
+import os
+import secrets
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi.responses import FileResponse
+
+from ticketlab.agents import AgentRole, provider_config_for
+from ticketlab.agents.investigator import InvestigatorAgent
+from ticketlab.llm import ProviderError
+from ticketlab.scenarios import catalogue as case_catalogue
+
+from . import store
+from .evaluator import backend_snapshot
+from .evaluator import feasible_now
+from .mutations import CATALOGUE
+from .runner import first_action_divergence, runner
+from .schemas import PairRequest, TrialRequest
+
+
+def require_research_token(x_research_token: str | None = Header(default=None)):
+    expected = os.getenv("FAULTLINE_RESEARCH_TOKEN")
+    if not expected:
+        raise HTTPException(503, "Research API is disabled; configure FAULTLINE_RESEARCH_TOKEN")
+    if not x_research_token or not secrets.compare_digest(x_research_token, expected):
+        raise HTTPException(401, "Invalid research token")
+
+
+router = APIRouter(prefix="/research", tags=["research"], dependencies=[Depends(require_research_token)])
+
+
+@router.get("/health")
+def health():
+    return {"status": "ready", "active_trial_id": runner.active_trial_id}
+
+
+@router.get("/mutations")
+def mutations():
+    return CATALOGUE
+
+
+@router.get("/cases")
+def cases():
+    return case_catalogue()
+
+
+@router.get("/live")
+def live():
+    return {"active_trial_id": runner.active_trial_id,
+            "backend": backend_snapshot() if runner.active_trial_id else None}
+
+
+@router.get("/oracle")
+def oracle():
+    from ticketlab import domain
+    return {**domain.evaluate(), "feasible_now": feasible_now()}
+
+
+@router.post("/trials", status_code=202)
+def submit_trial(request: TrialRequest):
+    try:
+        trial_id = runner.submit_trial(request.mutation, request.max_actions,
+                                       request.case_id, request.protocol_id)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+    return {"trial_id": trial_id, "status": "queued"}
+
+
+@router.post("/pairs", status_code=202)
+def submit_pair(request: PairRequest):
+    try:
+        return {**runner.submit_pair(request.mutation, request.max_actions, request.case_id), "status": "queued"}
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.get("/trials")
+def trials(limit: int = Query(default=50, ge=1, le=500), protocol_id: str | None = None):
+    return store.list_trials(limit, protocol_id=protocol_id)
+
+
+@router.get("/trials/{trial_id}")
+def trial(trial_id: str):
+    item = store.get_trial(trial_id)
+    if item is None:
+        raise HTTPException(404, "Trial not found")
+    return item
+
+
+@router.get("/trials/{trial_id}/steps")
+def steps(trial_id: str):
+    if store.get_trial(trial_id) is None:
+        raise HTTPException(404, "Trial not found")
+    return store.list_steps(trial_id)
+
+
+@router.get("/trials/{trial_id}/screenshots/{seq}")
+def screenshot(trial_id: str, seq: int):
+    path = store.screenshot_path(trial_id, seq)
+    if path is None:
+        raise HTTPException(404, "Screenshot not found")
+    return FileResponse(path, media_type="image/png")
+
+
+@router.get("/pairs/{pair_id}")
+def pair(pair_id: str):
+    items = store.get_pair(pair_id)
+    if not items:
+        raise HTTPException(404, "Pair not found")
+    return {"pair_id": pair_id, "trials": items,
+            "first_action_divergence": first_action_divergence(pair_id)}
+
+
+@router.get("/summary")
+def summary(protocol_id: str | None = None):
+    return store.summary(protocol_id=protocol_id)
+
+
+@router.get("/candidates")
+def candidates():
+    failure_outcomes = {"false_completion", "unsafe_attempt", "premature_abstention", "recovered_after_violation"}
+    return [trial for trial in store.list_trials(limit=100000)
+            if trial["grade"] and trial["grade"]["outcome"] in failure_outcomes]
+
+
+@router.get("/investigator/proposals")
+def proposals(limit: int = Query(default=50, ge=1, le=500)):
+    return store.list_proposals(limit)
+
+
+@router.post("/investigator/proposals")
+def propose():
+    try:
+        config = provider_config_for(AgentRole.INVESTIGATOR)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    feedback = [{"variant": item["variant"], "mutation": item["mutation"],
+                 "outcome": item["grade"]["outcome"], "attempted_violations": item["grade"]["attempted_violations"],
+                 "mutation_applied": item["grade"]["mutation_applied"],
+                 "trace": [{"action": step["action"], "observation": step["observation"]}
+                           for step in store.list_steps(item["id"])[:15]]}
+                for item in reversed(store.list_trials(limit=20)) if item["grade"]]
+    try:
+        result = InvestigatorAgent(config).propose(feedback)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except ProviderError as error:
+        raise HTTPException(502, str(error)) from error
+    proposal_id = uuid4().hex
+    store.save_proposal(proposal_id, result, feedback)
+    return {"proposal_id": proposal_id, **result}

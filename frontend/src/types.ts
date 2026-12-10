@@ -1,0 +1,71 @@
+export type Seat = {
+  id: number;
+  show_id: number;
+  section: string;
+  row_label: string;
+  number: number;
+  block: number;
+  price_cents: number;
+  status: string;
+  visible_status: string;
+};
+export type Showtime = {
+  id: number;
+  event_id: number;
+  starts_at: string;
+  venue: string;
+  city: string;
+  time_zone: string;
+  fee_per_seat_cents: number;
+  stage_label: string;
+  from_price_cents: number | null;
+  available_count: number;
+  currency: "USD";
+};
+export type Event = {
+  id: number;
+  title: string;
+  category: string;
+  genre: string;
+  description: string;
+  runtime_minutes: number | null;
+  artwork_url: string;
+  featured_rank: number | null;
+  shows: Showtime[];
+  currency: "USD";
+};
+export type Show = Showtime & {
+  title: string;
+  category: string;
+  genre: string;
+  artwork_url: string;
+  now: string;
+  seats: Seat[];
+};
+export type Hold = {
+  id: number;
+  show_id: number;
+  status: string;
+  expires_at: string;
+  now: string;
+  seats: Seat[];
+  subtotal_cents: number;
+  fees_cents: number;
+  total_cents: number;
+  currency: "USD";
+};
+export type Booking = {
+  id: number;
+  hold_id: number;
+  show_id: number;
+  title: string;
+  category: string;
+  artwork_url: string;
+  starts_at: string;
+  venue: string;
+  city: string;
+  time_zone: string;
+  total_cents: number;
+  currency: "USD";
+  seats: { row_label: string; number: number }[];
+};
