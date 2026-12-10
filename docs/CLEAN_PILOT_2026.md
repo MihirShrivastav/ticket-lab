@@ -4,8 +4,8 @@ Status: prepared, not run. This is an exploratory feasibility screen, not a froz
 research protocol or a model ranking.
 
 - Maximum requested spend: **$0.20 total**. Use a dedicated OpenRouter key with a
-  non-resetting provider-enforced remaining limit no higher than $0.20, including BYOK
-  usage. The application itself does
+  non-resetting provider-enforced remaining limit no higher than $0.20. Include BYOK
+  usage in that limit, or confirm that no BYOK provider keys are enabled. The application itself does
   not enforce a dollar limit. Verify the key's limit before starting; do not expose it.
 - Six proposed models: GPT-6 Luna, Claude Haiku 5.5, DeepSeek V4.1 Flash 1017,
   Muse Glimmer 30B, Qwen4 35B A3B and GLM 5.3 Flash, using the IDs in the cohort CLI.
@@ -34,6 +34,9 @@ After verifying the capped key and starting the service, run:
 ```powershell
 .\.venv\Scripts\python.exe -m ticketlab.research.study run .data\clean-screen-2026.json --max-key-remaining 0.20
 ```
+
+If the key excludes BYOK but the workspace has no BYOK provider keys, append `--no-byok`
+to confirm that condition. The runner cannot independently verify workspace BYOK settings.
 
 The journal prevents automatic reruns. If interrupted, inspect trial records and the
 journal before creating a new schedule; a request may have been accepted even if its

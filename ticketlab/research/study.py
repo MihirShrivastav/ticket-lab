@@ -79,6 +79,8 @@ def main():
     run.add_argument("--url", default="http://127.0.0.1:8000")
     run.add_argument("--max-key-remaining", type=float,
                      help="Require a non-resetting OpenRouter key cap no greater than this USD amount")
+    run.add_argument("--no-byok", action="store_true",
+                     help="Confirm the workspace has no BYOK provider keys when the key cap excludes BYOK")
     args = parser.parse_args()
     if args.command == "catalog":
         response = httpx.get("https://openrouter.ai/api/v1/models", timeout=30)
@@ -174,8 +176,8 @@ def main():
                             or isinstance(remaining, bool) or not isinstance(remaining, (int, float))
                             or not math.isfinite(remaining) or not 0 < remaining <= args.max_key_remaining
                             or budget.get("limit_reset") is not None
-                            or budget.get("include_byok_in_limit") is not True):
-                        raise RuntimeError("Target key must have a positive non-resetting remaining limit within the requested budget and include BYOK usage")
+                            or (budget.get("include_byok_in_limit") is not True and not args.no_byok)):
+                        raise RuntimeError("Target key must have a positive non-resetting remaining limit within the requested budget; include BYOK usage or confirm --no-byok")
                 record({"index": index, "job": job, "status": "submitting"})
                 response = client.post("/research/trials", json={**job, "study_id": document["study_id"],
                                        "max_actions": document["max_actions"],
