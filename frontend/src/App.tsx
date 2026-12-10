@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 import { Header, Logo } from "./ui";
 import { Discovery } from "./Discovery";
+import { ResearchConsole } from "./ResearchConsole";
 import {
   BookingsPage,
   CheckoutPage,
@@ -32,6 +33,7 @@ export default function App() {
     )
       window.sessionStorage.setItem("ticketlab-layout", "prices_below_fold");
   }, [location.search]);
+  if (location.pathname === "/lab") return <ResearchConsole />;
   return (
     <>
       <Header />

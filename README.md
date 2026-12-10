@@ -17,6 +17,8 @@ uvicorn ticketlab.api:app --reload
 
 Open `http://127.0.0.1:8000`. The generated API reference is at `/docs`. The service reports a clear startup error when the frontend has not been built. For frontend editing, `npm run dev` starts Vite, which proxies API requests to the Python service.
 
+The separate research workspace is at `http://127.0.0.1:8000/lab`. Set `FAULTLINE_RESEARCH_TOKEN` in `.env` and enter it there; configure an OpenRouter key before running experiments. See [RESEARCH_API.md](docs/RESEARCH_API.md) for controls and limitations.
+
 The default world database is `.data/ticketlab-v2.sqlite`. Research records use `.data/research-v2.sqlite` and `.data/traces-v2/`. Existing V1 files are not changed. Set `TICKETLAB_DB`, `FAULTLINE_RESEARCH_DB`, and `FAULTLINE_TRACE_DIR` to use other paths. The V2 world has nine fictional events and fifteen showtimes. Prices use integer USD cents and the booking clock is virtual.
 
 The photos are stored locally under `frontend/public/media/`; [photo sources](frontend/public/media/CREDITS.md) and the [Outfit font license](frontend/public/fonts/OFL.txt) are included. The site makes no image or font network request at runtime.

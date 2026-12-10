@@ -90,6 +90,21 @@ The non-LLM evaluator checks durable orders, original task constraints, rejected
 Research metadata is stored in `.data/research-v2.sqlite`; PNGs are under `.data/traces-v2/<trial_id>/`. The world database remains `.data/ticketlab-v2.sqlite` and is reset between paired trials. Screenshot files, agent output, backend snapshots and the virtual timeline support later replay and causal review. Results are provisional until repeated and challenged on held-out variants. Provider-reported costs are partial; versioned price-table estimates remain future work.
 # Development cohort and usage reporting
 
+`POST /research/strategy-runs` submits a development batch of paired trials. The body
+contains `strategy` (`random` or `coverage`), `case_id`, `count`, `seed`, `max_actions`,
+`model`, and optional `routing_provider`. Each proposal reserves one baseline and one
+modified trial, so `count` pairs reserve `2 * count` Target runs. Both records carry the
+strategy name, seed, candidate-space version, proposal index and run ID in `config`.
+An unsuccessful baseline causes its paired modified trial to be marked failed; later
+pairs continue. Queued work is in-process and is not automatically resumed after a server
+restart. This is a development facility, not yet a balanced strategy-comparison protocol.
+
+Open `http://127.0.0.1:8000/lab` after starting the application to configure paired
+experiments and inspect trial results. Enter the configured research token in the console.
+The interface polls the latest 500 trials and its aggregate graph pools models and
+conditions; it must not be interpreted as a comparative research result. The token stays
+in the current page's memory. Trial screenshots are fetched through the protected API.
+
 `POST /research/trials` accepts optional `model` (an OpenRouter model ID), `routing_provider`
 (an OpenRouter provider slug), and `study_id`
 (letters, digits, `_`, `-`). Model selection requires the Target provider to be OpenRouter.

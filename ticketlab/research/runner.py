@@ -20,6 +20,7 @@ from .llm_io import DEFAULT_MAX_OUTPUT_TOKENS
 from .mutations import MutationEngine, validate
 from .pilot import PROTOCOL_ID, validate_pilot
 from .schemas import MutationSpec
+from .strategies import SPACE_VERSION, select
 
 
 logger = logging.getLogger("ticketlab.runner")
@@ -46,10 +47,13 @@ class TrialRunner:
         self._future = None
         self.active_trial_id = None
 
-    def _reserve(self, variant, mutation, max_actions, pair_id, config, case_id, protocol_id=None, study_id=None):
+    def _reserve(self, variant, mutation, max_actions, pair_id, config, case_id, protocol_id=None, study_id=None,
+                 strategy_info=None):
         trial_id = uuid4().hex
         record = target_config_record(config, max_actions, case_id, protocol_id)
         record["study_id"] = study_id
+        if strategy_info is not None:
+            record["strategy"] = strategy_info
         store.create_trial(
             trial_id, pair_id=pair_id, variant=variant,
             mutation=mutation.model_dump() if mutation else None,
@@ -106,6 +110,45 @@ class TrialRunner:
 
             self._future = self._executor.submit(work)
         return {"pair_id": pair_id, "baseline_trial_id": baseline_id, "modified_trial_id": modified_id}
+
+    def submit_strategy(self, strategy, case_id, count, seed, max_actions, model, routing_provider=None):
+        selections = select(strategy, case_id, count, seed)
+        config = provider_config_for(AgentRole.TARGET, model=model)
+        if config.provider != "openrouter":
+            raise ValueError("Strategy runs require an OpenRouter Target profile")
+        if routing_provider:
+            config = replace(config, routing_provider=routing_provider)
+        run_id = uuid4().hex
+        jobs = []
+        with self._lock:
+            if self._future is not None and not self._future.done():
+                raise RuntimeError("A trial is already running")
+            for index, mutation in enumerate(selections):
+                pair_id = uuid4().hex
+                info = {"run_id": run_id, "name": strategy, "seed": seed,
+                        "candidate_space": SPACE_VERSION, "index": index, "count": count}
+                baseline = self._reserve("baseline", None, max_actions, pair_id, config, case_id,
+                                         study_id=run_id, strategy_info=info)
+                modified = self._reserve("modified", mutation, max_actions, pair_id, config, case_id,
+                                         study_id=run_id, strategy_info=info)
+                jobs.append((baseline, modified, mutation, pair_id))
+
+            def work():
+                for baseline, modified, mutation, _ in jobs:
+                    try:
+                        self.run_reserved(baseline, None, max_actions, config, case_id)
+                    except Exception:
+                        store.fail_trial(modified, "Baseline trial failed; mutation was not run")
+                        continue
+                    try:
+                        self.run_reserved(modified, mutation, max_actions, config, case_id)
+                    except Exception:
+                        continue
+
+            self._future = self._executor.submit(work)
+        logger.info("Queued strategy run %s strategy=%s pairs=%d", run_id, strategy, len(jobs))
+        return {"run_id": run_id, "pairs": [{"pair_id": p, "baseline_trial_id": b,
+                 "modified_trial_id": m, "mutation": mutation.model_dump()} for b, m, mutation, p in jobs]}
 
     def run_reserved(self, trial_id: str, mutation: MutationSpec | None, max_actions: int, config,
                      case_id: str = DEFAULT_CASE_ID):

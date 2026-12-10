@@ -10,7 +10,7 @@ confirmatory study cases, model routes and budgets have not been frozen.
 2. **Controlled disturbance search**
    - [x] Implement four bounded, single-mutation families and paired trials.
    - [x] Implement reproducible random and coverage-guided proposal selection over a shared finite candidate space.
-   - [ ] Integrate selected proposals with paired trial scheduling and persistent strategy attribution.
+   - [x] Integrate selected proposals with paired trial scheduling and persistent strategy attribution.
    - [ ] Add deterministic feedback mismatch and retry ambiguity disturbances.
    - [ ] Verify repeatability of reset and mutation at browser level.
 3. **Fair strategy comparison**
@@ -22,7 +22,8 @@ confirmatory study cases, model routes and budgets have not been frozen.
    - [ ] Confirm and group distinct failure mechanisms, test alternative explanations and record negative results.
    - [ ] Report denominators, uncertainty, cost, reproduction and held-out transfer.
 5. **Research console and reporting**
-   - [ ] Build live lab, replay, inspector, failure atlas and results views.
+   - [x] Add a development console with experiment setup, trial log, outcome counts and screenshot inspector.
+   - [ ] Build synchronized replay, failure atlas and comparative results views.
    - [ ] Produce a research note, including limitations and inconclusive results.
 
 Current strategy development uses one mutation at a time. Pairwise combinations require

@@ -18,7 +18,7 @@ from .evaluator import backend_snapshot
 from .evaluator import feasible_now
 from .mutations import CATALOGUE
 from .runner import first_action_divergence, runner
-from .schemas import PairRequest, TrialRequest
+from .schemas import PairRequest, StrategyRunRequest, TrialRequest
 
 
 def require_research_token(x_research_token: str | None = Header(default=None)):
@@ -82,6 +82,19 @@ def submit_pair(request: PairRequest):
         raise HTTPException(422, str(error)) from error
     except RuntimeError as error:
         raise HTTPException(409, str(error)) from error
+
+
+@router.post("/strategy-runs", status_code=202)
+def submit_strategy(request: StrategyRunRequest):
+    try:
+        result = runner.submit_strategy(request.strategy, request.case_id, request.count, request.seed,
+                                        request.max_actions, request.model, request.routing_provider)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(409, str(error)) from error
+    logger.info("Submitted strategy run %s", result["run_id"])
+    return {**result, "status": "queued"}
 
 
 @router.get("/trials")

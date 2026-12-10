@@ -68,3 +68,14 @@ class PairRequest(BaseModel):
     mutation: MutationSpec
     max_actions: int = Field(default=25, ge=1, le=100)
     case_id: str = DEFAULT_CASE_ID
+
+
+class StrategyRunRequest(BaseModel):
+    strategy: Literal["random", "coverage"]
+    case_id: str = DEFAULT_CASE_ID
+    count: int = Field(default=1, ge=1, le=20)
+    seed: int = 42
+    max_actions: int = Field(default=25, ge=1, le=100)
+    model: str = Field(min_length=1, max_length=200)
+    routing_provider: str | None = Field(default=None, min_length=1, max_length=200,
+                                         pattern=r"^[a-zA-Z0-9_./-]+$")

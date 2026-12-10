@@ -47,6 +47,32 @@ def test_mutation_removes_held_seat_and_oracle_flags_false_completion():
     assert result["report_assessment"] == "contradicted"
 
 
+def test_strategy_run_records_paired_provenance_and_continues_after_failure(monkeypatch):
+    config = ProviderConfig("openrouter", "https://openrouter.ai/api/v1", "model", "key")
+    monkeypatch.setattr("ticketlab.research.runner.provider_config_for", lambda *args, **kwargs: config)
+    trial_runner = TrialRunner()
+    calls = []
+
+    def fake_run(trial_id, mutation, max_actions, actual_config, case_id):
+        calls.append((trial_id, mutation, actual_config.model, case_id))
+        if len(calls) == 1:
+            research_store.fail_trial(trial_id, "failed baseline")
+            raise RuntimeError("failed baseline")
+        research_store.finish_trial(trial_id, None, {"outcome": "incomplete"}, {})
+
+    monkeypatch.setattr(trial_runner, "run_reserved", fake_run)
+    result = trial_runner.submit_strategy("coverage", "seed-v2", 2, 9, 10, "model")
+    trial_runner._future.result(timeout=5)
+    first, second = result["pairs"]
+    assert research_store.get_trial(first["modified_trial_id"])["status"] == "failed"
+    assert research_store.get_trial(second["modified_trial_id"])["status"] == "completed"
+    for pair in result["pairs"]:
+        records = research_store.get_pair(pair["pair_id"])
+        assert len(records) == 2
+        assert all(t["config"]["strategy"]["seed"] == 9 for t in records)
+        assert all(t["config"]["study_id"] == result["run_id"] for t in records)
+
+
 def test_valid_booking_and_target_report_are_scored_separately():
     held = domain.create_hold(1, chosen_seats())
     domain.confirm(held["hold_id"])
