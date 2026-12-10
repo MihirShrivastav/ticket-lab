@@ -109,6 +109,16 @@ actions and observations side by side. Screenshots precede each action and align
 action index, not time or equivalent state. The reported first action difference is not a
 determination of first visible state divergence or an evaluation of correctness.
 
+`GET /research/analysis/paired` describes recorded strategy pairs (up to the latest
+100,000 trials), grouped by run, model, case, route, prompt, action budget and mutation
+family. Both variants must have matching configuration and prompt provenance, complete
+with Boolean booking-success grades, and have the mutation applied to enter the success
+denominator. Failed, pending, unapplied and invalid-grade pairs are reported separately;
+missing, duplicate or mismatched variants are listed as invalid pairs. The console shows
+baseline and modified success counts and the four paired outcome combinations. These are
+descriptive counts, not a causal estimate or a comparison of strategy discovery efficiency.
+OpenRouter default routing may vary between requests even within a group.
+
 `POST /research/trials` accepts optional `model` (an OpenRouter model ID), `routing_provider`
 (an OpenRouter provider slug), and `study_id`
 (letters, digits, `_`, `-`). Model selection requires the Target provider to be OpenRouter.

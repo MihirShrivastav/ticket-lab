@@ -14,6 +14,7 @@ from ticketlab.llm import ProviderError
 from ticketlab.scenarios import catalogue as case_catalogue
 
 from . import store
+from .analysis import paired_results
 from .evaluator import backend_snapshot
 from .evaluator import feasible_now
 from .mutations import CATALOGUE
@@ -137,6 +138,12 @@ def pair(pair_id: str):
 @router.get("/summary")
 def summary(protocol_id: str | None = None):
     return store.summary(protocol_id=protocol_id)
+
+
+@router.get("/analysis/paired")
+def paired_analysis():
+    logger.info("Reading matched pair analysis")
+    return paired_results(store.list_trials(limit=100000))
 
 
 @router.get("/studies/{study_id}/report")
