@@ -18,6 +18,7 @@ from ticketlab.llm import create_client
 from ticketlab.research.llm_io import (TARGET_ACTION_SCHEMA, parse_json_response, prompt,
                                       screenshot_message, structured_parameters)
 from ticketlab.research.schemas import TargetAction
+from ticketlab.research.strategies import SPACE_VERSION, select
 
 
 MODELS = ["openai/gpt-6-luna", "anthropic/claude-haiku-5.5",
@@ -58,6 +59,11 @@ def main():
     screen.add_argument("screenshot", type=Path)
     screen.add_argument("output", type=Path)
     screen.add_argument("--model", action="append", dest="models")
+    proposals = sub.add_parser("proposals", help="Generate bounded development mutation proposals")
+    proposals.add_argument("--strategy", choices=("random", "coverage"), required=True)
+    proposals.add_argument("--case", required=True)
+    proposals.add_argument("--count", type=int, required=True)
+    proposals.add_argument("--seed", type=int, default=42)
     plan = sub.add_parser("plan", help="Write a new randomized, development-only schedule")
     plan.add_argument("path", type=Path)
     plan.add_argument("--study-id", required=True)
@@ -77,6 +83,11 @@ def main():
         response.raise_for_status()
         print(json.dumps({"checked_at": datetime.now(timezone.utc).isoformat(),
                           "results": catalog_check(args.models or MODELS, response.json()["data"])}, indent=2))
+    elif args.command == "proposals":
+        selected = select(args.strategy, args.case, args.count, args.seed)
+        print(json.dumps({"stage": "development", "candidate_space": SPACE_VERSION,
+                          "strategy": args.strategy, "case_id": args.case, "seed": args.seed,
+                          "proposals": [item.model_dump() for item in selected]}, indent=2))
     elif args.command == "screen":
         load_project_env()
         models = args.models or MODELS

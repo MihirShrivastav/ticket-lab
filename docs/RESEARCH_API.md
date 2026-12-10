@@ -116,6 +116,19 @@ The screen command sends one billable request per selected model with the suppli
 it creates a new JSONL file containing raw responses, usage and errors. A valid action
 only establishes response-format compatibility, not that the action is correct or useful.
 The sample screenshot above is produced by the browser smoke check in README.md.
+Generate a development-only mutation selection without making model calls:
+
+```powershell
+.\.venv\Scripts\python.exe -m ticketlab.research.study proposals --strategy coverage --case seed-v2 --count 4 --seed 42
+.\.venv\Scripts\python.exe -m ticketlab.research.study proposals --strategy random --case seed-v2 --count 4 --seed 42
+```
+
+Both strategies select without replacement from the same versioned finite boundary grid.
+Coverage visits each family before repeating a family and checks numeric endpoints first;
+random samples individual candidates uniformly. The seed affects random selection; coverage
+is deterministic. These commands generate proposals only: they do not submit trials, establish
+comparable discovery budgets or provide pairwise mutation coverage. Each proposed modified run
+needs a baseline run and any confirmation runs must be budgeted separately.
 Planning defaults to six candidate models and six development cases; `--model` and `--case`
 can be repeated to select a smaller set. Plan files are created exclusively. Running sends
 billable requests and requires the service to be running and the research token in the

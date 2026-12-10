@@ -1,0 +1,30 @@
+# Faultline experiment implementation plan
+
+This plan tracks development, not research findings. The six V2 cases are fixtures;
+confirmatory study cases, model routes and budgets have not been frozen.
+
+1. **Study design and clean baseline**
+   - [x] Support a configurable OpenRouter cohort, randomized development schedules and usage capture.
+   - [ ] Define eligible cases, model and route versions, budgets, success threshold and analysis plan.
+   - [ ] Run repeated clean trials and review failures before disturbance comparisons.
+2. **Controlled disturbance search**
+   - [x] Implement four bounded, single-mutation families and paired trials.
+   - [x] Implement reproducible random and coverage-guided proposal selection over a shared finite candidate space.
+   - [ ] Integrate selected proposals with paired trial scheduling and persistent strategy attribution.
+   - [ ] Add deterministic feedback mismatch and retry ambiguity disturbances.
+   - [ ] Verify repeatability of reset and mutation at browser level.
+3. **Fair strategy comparison**
+   - [ ] Run random, coverage-guided and adaptive strategies with equal Target-run budgets and feedback.
+   - [ ] Record strategy, seed, candidate space, all proposals, failures and exclusions.
+   - [ ] Reserve held-out cases and allocate confirmation runs separately.
+4. **Evidence and analysis**
+   - [ ] Build paired replay and review first observable divergence.
+   - [ ] Confirm and group distinct failure mechanisms, test alternative explanations and record negative results.
+   - [ ] Report denominators, uncertainty, cost, reproduction and held-out transfer.
+5. **Research console and reporting**
+   - [ ] Build live lab, replay, inspector, failure atlas and results views.
+   - [ ] Produce a research note, including limitations and inconclusive results.
+
+Current strategy development uses one mutation at a time. Pairwise combinations require
+an explicit multi-mutation contract and deterministic checkpoints; they must not be
+claimed as covered until implemented and tested.
