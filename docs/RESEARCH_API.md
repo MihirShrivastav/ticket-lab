@@ -104,6 +104,10 @@ experiments and inspect trial results. Enter the configured research token in th
 The interface polls the latest 500 trials and its aggregate graph pools models and
 conditions; it must not be interpreted as a comparative research result. The token stays
 in the current page's memory. Trial screenshots are fetched through the protected API.
+Select a trial and choose **Compare pair** to inspect its baseline and modified screenshots,
+actions and observations side by side. Screenshots precede each action and alignment is by
+action index, not time or equivalent state. The reported first action difference is not a
+determination of first visible state divergence or an evaluation of correctness.
 
 `POST /research/trials` accepts optional `model` (an OpenRouter model ID), `routing_provider`
 (an OpenRouter provider slug), and `study_id`

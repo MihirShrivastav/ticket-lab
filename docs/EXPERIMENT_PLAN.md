@@ -18,12 +18,13 @@ confirmatory study cases, model routes and budgets have not been frozen.
    - [ ] Record strategy, seed, candidate space, all proposals, failures and exclusions.
    - [ ] Reserve held-out cases and allocate confirmation runs separately.
 4. **Evidence and analysis**
-   - [ ] Build paired replay and review first observable divergence.
+   - [x] Add action-aligned paired replay with pre-action screenshots and first action difference.
+   - [ ] Identify and review the first observable state divergence; action differences are not a substitute.
    - [ ] Confirm and group distinct failure mechanisms, test alternative explanations and record negative results.
    - [ ] Report denominators, uncertainty, cost, reproduction and held-out transfer.
 5. **Research console and reporting**
    - [x] Add a development console with experiment setup, trial log, outcome counts and screenshot inspector.
-   - [ ] Build synchronized replay, failure atlas and comparative results views.
+   - [ ] Build state-aligned replay, failure atlas and comparative results views.
    - [ ] Produce a research note, including limitations and inconclusive results.
 
 Current strategy development uses one mutation at a time. Pairwise combinations require
