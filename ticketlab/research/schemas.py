@@ -58,6 +58,8 @@ class TrialRequest(BaseModel):
     max_actions: int = Field(default=25, ge=1, le=100)
     case_id: str = DEFAULT_CASE_ID
     protocol_id: Literal["target-clean-pilot-v1"] | None = None
+    model: str | None = Field(default=None, min_length=1, max_length=200)
+    study_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
 
 
 class PairRequest(BaseModel):

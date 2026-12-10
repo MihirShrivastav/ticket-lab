@@ -44,21 +44,27 @@ class TrialRunner:
         self._future = None
         self.active_trial_id = None
 
-    def _reserve(self, variant, mutation, max_actions, pair_id, config, case_id, protocol_id=None):
+    def _reserve(self, variant, mutation, max_actions, pair_id, config, case_id, protocol_id=None, study_id=None):
         trial_id = uuid4().hex
+        record = target_config_record(config, max_actions, case_id, protocol_id)
+        record["study_id"] = study_id
         store.create_trial(
             trial_id, pair_id=pair_id, variant=variant,
             mutation=mutation.model_dump() if mutation else None,
-            config=target_config_record(config, max_actions, case_id, protocol_id), prompt_hash=target_prompt_hash(),
+            config=record, prompt_hash=target_prompt_hash(),
         )
         return trial_id
 
     def submit_trial(self, mutation: MutationSpec | None, max_actions: int,
-                     case_id: str = DEFAULT_CASE_ID, protocol_id: str | None = None):
+                     case_id: str = DEFAULT_CASE_ID, protocol_id: str | None = None,
+                     model: str | None = None, study_id: str | None = None):
         get_case(case_id)
         if mutation:
             validate(mutation, case_id)
-        config = provider_config_for(AgentRole.TARGET)
+        config = provider_config_for(AgentRole.TARGET, model=model) if model else provider_config_for(AgentRole.TARGET)
+        if model is not None:
+            if config.provider != "openrouter":
+                raise ValueError("Model selection requires an OpenRouter Target profile")
         if protocol_id is not None:
             if protocol_id != PROTOCOL_ID:
                 raise ValueError(f"Unknown protocol: {protocol_id}")
@@ -67,7 +73,7 @@ class TrialRunner:
             if self._future is not None and not self._future.done():
                 raise RuntimeError("A trial is already running")
             trial_id = self._reserve("modified" if mutation else "baseline", mutation, max_actions, None, config,
-                                     case_id, protocol_id)
+                                     case_id, protocol_id, study_id)
             self._future = self._executor.submit(self.run_reserved, trial_id, mutation, max_actions, config, case_id)
         return trial_id
 

@@ -42,7 +42,7 @@ class ProviderConfig:
             raise ValueError("timeout_seconds must be positive")
 
     @classmethod
-    def from_env(cls, prefix: str = "FAULTLINE_LLM"):
+    def from_env(cls, prefix: str = "FAULTLINE_LLM", model: str | None = None):
         """Load a named profile. A future agent can use its own env prefix."""
         provider = os.getenv(f"{prefix}_PROVIDER", "openrouter").strip().lower()
         base_url = os.getenv(f"{prefix}_BASE_URL") or DEFAULT_BASE_URLS.get(provider, "")
@@ -56,7 +56,7 @@ class ProviderConfig:
         return cls(
             provider=provider,
             base_url=base_url.rstrip("/"),
-            model=os.getenv(f"{prefix}_MODEL", ""),
+            model=model if model is not None else os.getenv(f"{prefix}_MODEL", ""),
             api_key=api_key,
             timeout_seconds=float(os.getenv(f"{prefix}_TIMEOUT_SECONDS", "120")),
             site_url=os.getenv(f"{prefix}_SITE_URL"),

@@ -2,6 +2,7 @@
 
 import os
 import secrets
+import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -29,6 +30,7 @@ def require_research_token(x_research_token: str | None = Header(default=None)):
 
 
 router = APIRouter(prefix="/research", tags=["research"], dependencies=[Depends(require_research_token)])
+logger = logging.getLogger("ticketlab.research.api")
 
 
 @router.get("/health")
@@ -62,11 +64,12 @@ def oracle():
 def submit_trial(request: TrialRequest):
     try:
         trial_id = runner.submit_trial(request.mutation, request.max_actions,
-                                       request.case_id, request.protocol_id)
+                                       request.case_id, request.protocol_id, request.model, request.study_id)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except RuntimeError as error:
         raise HTTPException(409, str(error)) from error
+    logger.info("Queued trial %s for study %s model %s", trial_id, request.study_id, request.model)
     return {"trial_id": trial_id, "status": "queued"}
 
 
@@ -120,6 +123,12 @@ def pair(pair_id: str):
 @router.get("/summary")
 def summary(protocol_id: str | None = None):
     return store.summary(protocol_id=protocol_id)
+
+
+@router.get("/studies/{study_id}/report")
+def study_report(study_id: str):
+    logger.info("Reading study report %s", study_id)
+    return store.study_report(study_id)
 
 
 @router.get("/candidates")

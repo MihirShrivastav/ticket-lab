@@ -124,7 +124,7 @@ def test_openrouter_requires_structured_target_actions():
     assert parameters["response_format"]["json_schema"]["strict"] is True
     assert parameters["response_format"]["json_schema"]["schema"]["additionalProperties"] is False
     assert parameters["provider"] == {"require_parameters": True}
-    assert parameters["max_completion_tokens"] == 4096
+    assert parameters["max_tokens"] == 4096
     local = ProviderConfig("ollama", "http://127.0.0.1:11434/v1", "local-model")
     assert "response_format" not in structured_parameters(local, "target_action", TARGET_ACTION_SCHEMA)
 

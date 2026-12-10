@@ -51,7 +51,7 @@ def parse_json_response(response: ChatCompletion) -> dict:
 
 
 def agent_parameters(config: ProviderConfig, max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS) -> dict:
-    field = "max_completion_tokens" if config.provider in ("openai", "openrouter") else "max_tokens"
+    field = "max_completion_tokens" if config.provider == "openai" else "max_tokens"
     return {field: max_output_tokens}
 
 
@@ -60,6 +60,7 @@ def structured_parameters(config: ProviderConfig, name: str, schema: dict,
     """Require schema-shaped output where the configured transport supports it."""
     parameters = agent_parameters(config, max_output_tokens)
     if config.provider == "openrouter":
+        parameters["usage"] = {"include": True}
         parameters["response_format"] = {
             "type": "json_schema",
             "json_schema": {"name": name, "strict": True, "schema": schema},

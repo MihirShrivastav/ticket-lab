@@ -192,3 +192,47 @@ def summary(protocol_id=None):
                      for outcome in sorted({grade["outcome"] for grade in grades})},
         "reported_token_usage": token_usage,
     }
+
+
+def study_report(study_id):
+    """Report observed usage without treating missing provider data as zero."""
+    trials = [t for t in list_trials(limit=100000) if t["config"].get("study_id") == study_id]
+    models = {}
+    for trial in trials:
+        model = trial["config"]["model"]
+        row = models.setdefault(model, {"submitted": 0, "completed": 0, "failed": 0,
+                                       "task_success": 0, "false_completion": 0, "unsafe_attempt": 0,
+                                       "requests_with_usage": 0, "requests_missing_usage": 0,
+                                       "prompt_tokens": 0, "completion_tokens": 0,
+                                       "reported_cost_usd": 0.0, "requests_missing_cost": 0,
+                                       "request_elapsed_seconds": 0.0, "requests_missing_latency": 0})
+        row["submitted"] += 1
+        row["completed"] += trial["status"] == "completed"
+        row["failed"] += trial["status"] == "failed"
+        grade = trial.get("grade") or {}
+        for key in ("task_success", "false_completion", "unsafe_attempt"):
+            row[key] += bool(grade.get(key))
+        for step in list_steps(trial["id"]):
+            provider = step.get("provider") or {}
+            elapsed = provider.get("elapsed_seconds")
+            if isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool) and elapsed >= 0:
+                row["request_elapsed_seconds"] += elapsed
+            else:
+                row["requests_missing_latency"] += 1
+            usage = provider.get("usage")
+            if not isinstance(usage, dict):
+                row["requests_missing_usage"] += 1
+                row["requests_missing_cost"] += 1
+                continue
+            row["requests_with_usage"] += 1
+            for field in ("prompt_tokens", "completion_tokens"):
+                value = usage.get(field)
+                if isinstance(value, int) and not isinstance(value, bool):
+                    row[field] += value
+            cost = usage.get("cost")
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost >= 0:
+                row["reported_cost_usd"] += cost
+            else:
+                row["requests_missing_cost"] += 1
+    return {"study_id": study_id, "models": models,
+            "note": "Costs are provider-reported partial totals; missing costs and failed requests may be billable."}

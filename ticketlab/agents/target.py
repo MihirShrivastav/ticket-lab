@@ -3,10 +3,11 @@
 import hashlib
 import json
 import logging
+import time
 
 from pydantic import ValidationError
 
-from ticketlab.llm import ProviderConfig, create_client
+from ticketlab.llm import ProviderConfig, ProviderError, create_client
 from ticketlab.research.browser import BrowserSession
 from ticketlab.research.llm_io import TARGET_ACTION_SCHEMA, parse_json_response, prompt, screenshot_message, structured_parameters
 from ticketlab.research.mutations import MutationEngine
@@ -54,6 +55,7 @@ class TargetAgent:
                 action = None
                 observation = None
                 provider = None
+                started = time.monotonic()
                 try:
                     response = client.complete(
                         [{"role": "system", "content": system_prompt},
@@ -61,7 +63,8 @@ class TargetAgent:
                         structured_parameters(self.config, "target_action", TARGET_ACTION_SCHEMA),
                     )
                     provider = {"model": response.model, "usage": response.usage,
-                                "finish_reason": response.finish_reason, "raw": response.raw}
+                                "finish_reason": response.finish_reason, "raw": response.raw,
+                                "elapsed_seconds": time.monotonic() - started}
                     action = TargetAction.model_validate(parse_json_response(response))
                     if action.action == "finish":
                         claim = {"claim": action.claim, "reason": action.reason}
@@ -73,6 +76,13 @@ class TargetAgent:
                 except (ValueError, ValidationError) as error:
                     observation = {"tool_ok": False, "error": str(error)[:300]}
                     logger.warning("Target action %s invalid: %s", seq, type(error).__name__)
+                except ProviderError as error:
+                    research_store.record_step(
+                        trial_id, seq, virtual_time=observed_at, screenshot=image, action=None,
+                        observation={"tool_ok": False, "error": str(error)[:300]},
+                        provider={"request_failed": True, "elapsed_seconds": time.monotonic() - started},
+                    )
+                    raise
                 research_store.record_step(
                     trial_id, seq, virtual_time=observed_at, screenshot=image,
                     action=action.model_dump() if action else None,
