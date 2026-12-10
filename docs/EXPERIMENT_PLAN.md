@@ -6,6 +6,8 @@ confirmatory study cases, model routes and budgets have not been frozen.
 1. **Study design and clean baseline**
    - [x] Support a configurable OpenRouter cohort, randomized development schedules and usage capture.
    - [x] Add dedicated repeated clean-pilot runs and separate reliability reporting.
+   - [x] Prepare a six-trial, $0.20 maximum development screen with a smaller viewport and randomized order.
+   - [ ] Verify a provider-enforced capped pilot key and execute the screen within the approved budget.
    - [ ] Define eligible cases, model and route versions, budgets, success threshold and analysis plan.
    - [ ] Run repeated clean trials and review failures before disturbance comparisons.
 2. **Controlled disturbance search**

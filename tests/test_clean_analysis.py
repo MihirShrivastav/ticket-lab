@@ -1,4 +1,6 @@
 from ticketlab.research.analysis import clean_results
+from ticketlab.research.schemas import TrialRequest
+import pytest
 
 
 def trial(status, grade=None):
@@ -18,3 +20,11 @@ def test_clean_results_excludes_paired_baselines_and_counts_missing_metrics():
     assert group["task_success"] == {"count": 1, "denominator": 1}
     assert group["verified_completion"] == {"count": 0, "denominator": 0}
     assert len(result["invalid_trials"]) == 1
+
+
+def test_scheduled_clean_metadata_requires_full_provenance():
+    with pytest.raises(ValueError):
+        TrialRequest(study_id="pilot", clean_repetition=1)
+    request = TrialRequest(study_id="pilot", clean_repetition=1, clean_schedule_index=0,
+                           clean_schedule_seed=42)
+    assert request.clean_schedule_index == 0

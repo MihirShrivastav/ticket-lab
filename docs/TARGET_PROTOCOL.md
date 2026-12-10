@@ -11,7 +11,7 @@ results.
   budget including fees.
 - The same system prompt in every matched run. It gives general booking checks
   and asks for verification in My bookings, but no click path through the site.
-- A fresh 1280 x 900 screenshot before each decision, plus its last eight
+- A fresh 1024 x 768 screenshot before each decision, plus its last eight
   actions and tool outcomes from the current run. There is no memory between runs.
 - Browser actions limited to click, type, scroll and virtual wait, plus a final
   `confirmed`, `declined` or `uncertain` claim. It cannot read the DOM, application

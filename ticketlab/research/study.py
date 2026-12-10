@@ -77,6 +77,8 @@ def main():
     run = sub.add_parser("run", help="Execute a new schedule; never automatically retry ambiguous submissions")
     run.add_argument("path", type=Path)
     run.add_argument("--url", default="http://127.0.0.1:8000")
+    run.add_argument("--max-key-remaining", type=float,
+                     help="Require a non-resetting OpenRouter key cap no greater than this USD amount")
     args = parser.parse_args()
     if args.command == "catalog":
         response = httpx.get("https://openrouter.ai/api/v1/models", timeout=30)
@@ -162,9 +164,23 @@ def main():
             if response.json()["models"]:
                 raise RuntimeError("Study ID already has trials; choose a new ID and schedule")
             for index, job in enumerate(document["jobs"]):
+                if args.max_key_remaining is not None:
+                    import math
+                    response = client.get("/research/key-budget")
+                    response.raise_for_status()
+                    budget = response.json()
+                    remaining = budget.get("limit_remaining")
+                    if (not math.isfinite(args.max_key_remaining) or args.max_key_remaining <= 0
+                            or isinstance(remaining, bool) or not isinstance(remaining, (int, float))
+                            or not math.isfinite(remaining) or not 0 < remaining <= args.max_key_remaining
+                            or budget.get("limit_reset") is not None
+                            or budget.get("include_byok_in_limit") is not True):
+                        raise RuntimeError("Target key must have a positive non-resetting remaining limit within the requested budget and include BYOK usage")
                 record({"index": index, "job": job, "status": "submitting"})
                 response = client.post("/research/trials", json={**job, "study_id": document["study_id"],
-                                       "max_actions": document["max_actions"]})
+                                       "max_actions": document["max_actions"],
+                                       "clean_repetition": job["repetition"], "clean_schedule_index": index,
+                                       "clean_schedule_seed": document["seed"]})
                 response.raise_for_status()
                 trial_id = response.json()["trial_id"]
                 record({"index": index, "trial_id": trial_id, "status": "submitted"})

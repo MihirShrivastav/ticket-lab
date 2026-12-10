@@ -62,6 +62,17 @@ class TrialRequest(BaseModel):
     study_id: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     routing_provider: str | None = Field(default=None, min_length=1, max_length=200,
                                          pattern=r"^[a-zA-Z0-9_./-]+$")
+    clean_repetition: int | None = Field(default=None, ge=1, le=1000)
+    clean_schedule_index: int | None = Field(default=None, ge=0)
+    clean_schedule_seed: int | None = None
+
+    @model_validator(mode="after")
+    def validate_clean_metadata(self):
+        values = (self.clean_repetition, self.clean_schedule_index, self.clean_schedule_seed)
+        if any(value is not None for value in values):
+            if any(value is None for value in values) or not self.study_id or self.mutation or self.protocol_id:
+                raise ValueError("Clean schedule metadata requires a study ID, all schedule fields, and no mutation or protocol tag")
+        return self
 
 
 class PairRequest(BaseModel):

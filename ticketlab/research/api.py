@@ -3,6 +3,7 @@
 import os
 import secrets
 import logging
+import httpx
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -39,6 +40,25 @@ def health():
     return {"status": "ready", "active_trial_id": runner.active_trial_id}
 
 
+@router.get("/key-budget")
+def key_budget():
+    """Return only spending controls for the actual Target key used by this service."""
+    try:
+        config = provider_config_for(AgentRole.TARGET, model="budget-check")
+        if config.provider != "openrouter":
+            raise ValueError("Target provider must be OpenRouter")
+        response = httpx.get(f"{config.base_url.rstrip('/')}/key",
+                             headers={"Authorization": f"Bearer {config.api_key}"}, timeout=20)
+        response.raise_for_status()
+        data = response.json()["data"]
+        result = {key: data.get(key) for key in ("limit", "limit_remaining", "limit_reset", "include_byok_in_limit")}
+    except (ValueError, KeyError, TypeError, httpx.HTTPError) as error:
+        logger.warning("Could not check Target key budget: %s", type(error).__name__)
+        raise HTTPException(502, "Could not verify OpenRouter key budget") from error
+    logger.info("Checked Target key spending controls")
+    return result
+
+
 @router.get("/mutations")
 def mutations():
     return CATALOGUE
@@ -63,10 +83,15 @@ def oracle():
 
 @router.post("/trials", status_code=202)
 def submit_trial(request: TrialRequest):
+    clean_info = None
+    if request.clean_repetition is not None:
+        clean_info = {"run_id": request.study_id, "repetition": request.clean_repetition,
+                      "schedule_index": request.clean_schedule_index, "seed": request.clean_schedule_seed,
+                      "stage": "development"}
     try:
         trial_id = runner.submit_trial(request.mutation, request.max_actions,
                                        request.case_id, request.protocol_id, request.model, request.study_id,
-                                       request.routing_provider)
+                                       request.routing_provider, clean_info)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     except RuntimeError as error:

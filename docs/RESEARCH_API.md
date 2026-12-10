@@ -90,6 +90,13 @@ The non-LLM evaluator checks durable orders, original task constraints, rejected
 Research metadata is stored in `.data/research-v2.sqlite`; PNGs are under `.data/traces-v2/<trial_id>/`. The world database remains `.data/ticketlab-v2.sqlite` and is reset between paired trials. Screenshot files, agent output, backend snapshots and the virtual timeline support later replay and causal review. Results are provisional until repeated and challenged on held-out variants. Provider-reported costs are partial; versioned price-table estimates remain future work.
 # Development cohort and usage reporting
 
+`GET /research/key-budget` checks the OpenRouter key used by the running service and
+returns only its limit, remaining limit, reset period and BYOK-inclusion flag; it never
+returns the key or its label. The cohort CLI accepts `--max-key-remaining USD` and checks
+those fields before each trial. It requires a positive, non-resetting remaining key limit
+at or below the specified amount and inclusion of BYOK usage. OpenRouter enforces the
+key limit; the application does not implement a separate hard dollar cap.
+
 `POST /research/clean-runs` starts a development-only clean pilot using `model`, `case_id`,
 `repetitions` (1–30), `max_actions` (1–100), and optional `routing_provider`. Every
 repetition is an independent, unpaired, unmutated baseline reset. The response contains
@@ -178,7 +185,9 @@ Planning defaults to six candidate models and six development cases; `--model` a
 can be repeated to select a smaller set. Plan files are created exclusively. Running sends
 billable requests and requires the service to be running and the research token in the
 environment or `.env`. It writes an adjacent journal before and after each submission;
-an existing journal blocks a rerun. After interruption, inspect the journal and server trials
+an existing journal blocks a rerun. Scheduled clean trials include their run ID, repetition,
+random seed and schedule index and appear in the separate clean-pilot reliability view.
+After interruption, inspect the journal and server trials
 before making a new schedule: a submission without a returned ID may still have been accepted.
 Do not run other trials against the same world at the same time. The runner serializes work
 within one service process, not across multiple service processes.

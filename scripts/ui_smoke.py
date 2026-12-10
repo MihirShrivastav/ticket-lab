@@ -39,7 +39,7 @@ def main() -> None:
         )
         try:
             wait_for_server(url, process)
-            with BrowserSession(url) as browser:
+            with BrowserSession(url, width=1280, height=900) as browser:
                 page = browser.page
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))

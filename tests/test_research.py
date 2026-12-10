@@ -95,6 +95,27 @@ def test_clean_pilot_repeats_with_provenance_and_continues_after_failure(monkeyp
     assert all(trial["mutation"] is None and trial["pair_id"] is None for trial in trials)
 
 
+def test_budget_endpoint_returns_only_limit_fields(monkeypatch):
+    config = ProviderConfig("openrouter", "https://openrouter.ai/api/v1", "model", "secret-key")
+    monkeypatch.setattr("ticketlab.research.api.provider_config_for", lambda *args, **kwargs: config)
+    monkeypatch.setenv("FAULTLINE_RESEARCH_TOKEN", "test-token")
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"data": {"limit": 0.2, "limit_remaining": 0.18, "limit_reset": None,
+                             "include_byok_in_limit": True, "label": "private-label"}}
+
+    monkeypatch.setattr("ticketlab.research.api.httpx.get", lambda *args, **kwargs: Response())
+    with TestClient(app) as client:
+        response = client.get("/research/key-budget", headers={"X-Research-Token": "test-token"})
+    assert response.status_code == 200
+    assert response.json() == {"limit": 0.2, "limit_remaining": 0.18, "limit_reset": None,
+                               "include_byok_in_limit": True}
+
+
 def test_valid_booking_and_target_report_are_scored_separately():
     held = domain.create_hold(1, chosen_seats())
     domain.confirm(held["hold_id"])

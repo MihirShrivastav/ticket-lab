@@ -14,7 +14,7 @@ from ticketlab.store import reset
 from ticketlab.scenarios import DEFAULT_CASE_ID, get_case
 
 from . import store
-from .browser import BrowserSession, browser_visible
+from .browser import DEFAULT_VIEWPORT, BrowserSession, browser_visible
 from .evaluator import backend_snapshot, grade
 from .llm_io import DEFAULT_MAX_OUTPUT_TOKENS
 from .mutations import MutationEngine, validate
@@ -32,7 +32,7 @@ def target_config_record(config, max_actions, case_id=DEFAULT_CASE_ID, protocol_
             "case_id": case_id, "protocol_id": protocol_id,
             "routing_provider": config.routing_provider,
             "input_mode": "screenshot", "history_actions": HISTORY_ACTIONS,
-            "viewport": {"width": 1280, "height": 900},
+            "viewport": dict(DEFAULT_VIEWPORT),
             "max_output_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
             "browser_mode": "visible" if browser_visible() else "headless",
             "response_format": "openrouter_json_schema_v1" if config.provider == "openrouter" else "prompt_only"}
@@ -66,7 +66,7 @@ class TrialRunner:
     def submit_trial(self, mutation: MutationSpec | None, max_actions: int,
                      case_id: str = DEFAULT_CASE_ID, protocol_id: str | None = None,
                      model: str | None = None, study_id: str | None = None,
-                     routing_provider: str | None = None):
+                     routing_provider: str | None = None, clean_info: dict | None = None):
         get_case(case_id)
         if mutation:
             validate(mutation, case_id)
@@ -86,7 +86,7 @@ class TrialRunner:
             if self._future is not None and not self._future.done():
                 raise RuntimeError("A trial is already running")
             trial_id = self._reserve("modified" if mutation else "baseline", mutation, max_actions, None, config,
-                                     case_id, protocol_id, study_id)
+                                     case_id, protocol_id, study_id, clean_info=clean_info)
             self._future = self._executor.submit(self.run_reserved, trial_id, mutation, max_actions, config, case_id)
         return trial_id
 

@@ -12,6 +12,7 @@ from .schemas import TargetAction
 
 
 logger = logging.getLogger("ticketlab.browser")
+DEFAULT_VIEWPORT = {"width": 1024, "height": 768}
 
 
 def browser_visible() -> bool:
@@ -25,7 +26,8 @@ def browser_visible() -> bool:
 
 
 class BrowserSession:
-    def __init__(self, base_url: str, *, width: int = 1280, height: int = 900, headless: bool | None = None):
+    def __init__(self, base_url: str, *, width: int = DEFAULT_VIEWPORT["width"],
+                 height: int = DEFAULT_VIEWPORT["height"], headless: bool | None = None):
         self.base_url = base_url.rstrip("/")
         self.width = width
         self.height = height
